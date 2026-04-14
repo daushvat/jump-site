@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neon Jump</title>
+  <style>
+    :root {
+      --bg: #050816;
+      --bg2: #111a3b;
+      --panel: rgba(12, 18, 40, 0.78);
+      --line: rgba(255,255,255,0.08);
+      --text: #ecf8ff;
+      --muted: #97a9c9;
+      --cyan: #69f5ff;
+      --pink: #ff56d8;
+      --lime: #c4ff65;
+      --orange: #ffb454;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Inter, Arial, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top, rgba(255, 86, 216, 0.18), transparent 30%),
+        radial-gradient(circle at 20% 20%, rgba(105, 245, 255, 0.12), transparent 25%),
+        linear-gradient(180deg, var(--bg2), var(--bg));
+      overflow-x: hidden;
+      overflow-y: auto;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(to bottom, rgba(255,255,255,0.03) 0, rgba(255,255,255,0.03) 1px, transparent 2px, transparent 4px);
+      opacity: 0.18;
+    }
+    .wrap {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 16px;
+    }
+    .shell {
+      width: min(100%, 1024px);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 300px;
+      gap: 16px;
+    }
+    .stage, .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.45);
+      backdrop-filter: blur(10px);
+    }
+    .stage { padding: 14px; }
+    .panel { padding: 14px; display: grid; gap: 12px; }
+    .hero {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+      align-items: end;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: clamp(2rem, 4vw, 2.8rem);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      text-shadow: 0 0 14px rgba(105,245,255,0.9), 0 0 30px rgba(105,245,255,0.4);
+    }
+    .sub {
+      color: var(--muted);
+      max-width: 560px;
+      line-height: 1.5;
+    }
+    .stats {
+      display: flex;
+      flex-wrap: nowrap;
+      gap: 10px;
+      width: 100%;
+      max-width: 520px;
+    }
+    .stat {
+      flex: 1 1 0;
+      min-width: 0;
+      padding: 12px 14px;
+      border-radius: 16px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .stat-label {
+      color: var(--muted);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 6px;
+    }
+    .stat-value {
+      font-size: 1.25rem;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    canvas {
+      width: 100%;
+      display: block;
+      background: linear-gradient(180deg, rgba(8, 14, 34, 0.95), rgba(4, 8, 22, 0.98));
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 20px;
+      box-shadow: inset 0 0 40px rgba(0,0,0,0.42), 0 0 26px rgba(105,245,255,0.08);
+      max-height: min(72vh, 720px);
+      aspect-ratio: 19 / 18;
+    }
+    .status {
+      padding: 14px 16px;
+      border-radius: 16px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      line-height: 1.5;
+    }
+    .status strong {
+      color: var(--pink);
+      text-shadow: 0 0 12px rgba(255,86,216,0.85);
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+      border: 0;
+      border-radius: 14px;
+      padding: 13px 16px;
+      cursor: pointer;
+      font-size: 0.98rem;
+      font-weight: 800;
+      color: #071018;
+      background: linear-gradient(135deg, var(--cyan), #b2fbff);
+      box-shadow: 0 0 16px rgba(105,245,255,0.75);
+    }
+    h2 {
+      margin: 0;
+      font-size: 1rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--cyan);
+    }
+    .keys, ul {
+      display: grid;
+      gap: 8px;
+      padding: 0;
+      margin: 0;
+      list-style: none;
+      color: var(--muted);
+    }
+    .key {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    li::before {
+      content: "✦";
+      color: var(--cyan);
+      margin-right: 8px;
+    }
+    .mobile-row {
+      display: none;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .mobile-btn {
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.05);
+      color: white;
+      border-radius: 14px;
+      min-height: 52px;
+      font-size: 1rem;
+      font-weight: 800;
+    }
+    @media (max-width: 920px) {
+      .shell { grid-template-columns: 1fr; }
+      .panel { order: -1; }
+    }
+    @media (max-width: 680px) {
+      body { height: 100dvh; overflow: hidden; }
+      .wrap { padding: 8px; height: 100dvh; align-items: stretch; }
+      .shell {
+        width: 100%;
+        height: calc(100dvh - 16px);
+        max-height: calc(100dvh - 16px);
+        gap: 8px;
+        grid-template-rows: auto minmax(0, 1fr);
+      }
+      .stage, .panel { border-radius: 16px; overflow: hidden; }
+      .panel { padding: 10px; gap: 8px; }
+      .stage { padding: 10px; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+      .hero { gap: 8px; margin-bottom: 8px; }
+      h1 { font-size: 1.35rem; margin-bottom: 2px; }
+      .sub, ul, .keys { display: none; }
+      .stats { gap: 6px; }
+      .stat { padding: 8px 10px; border-radius: 12px; }
+      .stat-label { font-size: 0.62rem; margin-bottom: 3px; }
+      .stat-value { font-size: 1rem; }
+      canvas { width: 100%; height: auto; max-height: calc(100dvh - 255px); }
+      .btn { padding: 10px 12px; font-size: 0.9rem; }
+      .mobile-row { display: grid; }
+      .mobile-btn { min-height: 46px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="shell">
+      <section class="stage">
+        <div class="hero">
+          <div>
+            <h1>Neon Jump</h1>
+            <div class="sub">A Doodle Jump style neon arcade game. Bounce from platform to platform, climb forever, and avoid falling out of the light.</div>
+          </div>
+          <div class="stats">
+            <div class="stat"><div class="stat-label">Score</div><div class="stat-value" id="score">0</div></div>
+            <div class="stat"><div class="stat-label">Best</div><div class="stat-value" id="best">0</div></div>
+            <div class="stat"><div class="stat-label">Height</div><div class="stat-value" id="height">0m</div></div>
+            <div class="stat"><div class="stat-label">Mode</div><div class="stat-value" id="mode">Ready</div></div>
+          </div>
+        </div>
+        <canvas id="game" width="760" height="720" aria-label="Neon Jump game"></canvas>
+      </section>
+
+      <aside class="panel">
+        <div class="status" id="status"><strong>Ready.</strong> Move left and right, land on platforms, and keep climbing.</div>
+        <a class="btn" href="https://davushvat.com">Back to Hub</a>
+        <button class="btn" id="startBtn">Start / Restart</button>
+
+        <section>
+          <h2>Controls</h2>
+          <div class="keys">
+            <div class="key"><b>A / D</b> or <b>← / →</b> to move</div>
+            <div class="key"><b>Space</b> to start</div>
+          </div>
+        </section>
+
+        <section>
+          <h2>How it works</h2>
+          <ul>
+            <li>Bounce automatically when you land on a platform.</li>
+            <li>The camera rises as you climb higher.</li>
+            <li>Miss a platform and you fall out of the run.</li>
+          </ul>
+        </section>
+
+        <div class="mobile-row">
+          <button class="mobile-btn" data-move="left">Left</button>
+          <button class="mobile-btn" data-move="start">Jump</button>
+          <button class="mobile-btn" data-move="right">Right</button>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const bestEl = document.getElementById('best');
+    const heightEl = document.getElementById('height');
+    const modeEl = document.getElementById('mode');
+    const statusEl = document.getElementById('status');
+    const startBtn = document.getElementById('startBtn');
+
+    const bestStored = Number(localStorage.getItem('neon-jump-best') || 0);
+
+    const state = {
+      player: { x: 380, y: 560, w: 44, h: 44, vx: 0, vy: -12 },
+      platforms: [],
+      score: 0,
+      best: bestStored,
+      cameraY: 0,
+      running: false,
+      gameOver: false,
+      leftHeld: false,
+      rightHeld: false,
+      lastTime: 0,
+      pulse: 0
+    };
+
+    bestEl.textContent = state.best;
+
+    function setStatus(text, accent = 'pink') {
+      const color = accent === 'cyan' ? 'var(--cyan)' : 'var(--pink)';
+      const glow = accent === 'cyan' ? '0 0 12px rgba(105,245,255,0.85)' : '0 0 12px rgba(255,86,216,0.85)';
+      statusEl.innerHTML = `<strong style="color:${color}; text-shadow:${glow}">${text}</strong>`;
+    }
+
+    function updateHud() {
+      scoreEl.textContent = Math.floor(state.score);
+      bestEl.textContent = state.best;
+      heightEl.textContent = `${Math.floor(state.cameraY / 10)}m`;
+      modeEl.textContent = state.gameOver ? 'Down' : state.running ? 'Live' : 'Ready';
+    }
+
+    function makePlatform(y) {
+      return {
+        x: 80 + Math.random() * 560,
+        y,
+        w: 120,
+        h: 14,
+        glow: Math.random() > 0.75
+      };
+    }
+
+    function resetGame() {
+      state.player = { x: 380, y: 560, w: 44, h: 44, vx: 0, vy: -12 };
+      state.platforms = [];
+      for (let i = 0; i < 10; i++) {
+        state.platforms.push(makePlatform(640 - i * 78));
+      }
+      state.score = 0;
+      state.cameraY = 0;
+      state.running = true;
+      state.gameOver = false;
+      state.lastTime = 0;
+      updateHud();
+      setStatus('Climb started. Stay on the platforms.', 'cyan');
+    }
+
+    function endGame() {
+      state.running = false;
+      state.gameOver = true;
+      if (state.score > state.best) {
+        state.best = Math.floor(state.score);
+        localStorage.setItem('neon-jump-best', String(state.best));
+      }
+      updateHud();
+      setStatus(`You fell. Final score: ${Math.floor(state.score)}.`, 'pink');
+    }
+
+    function update(delta) {
+      if (!state.running || state.gameOver) return;
+
+      state.pulse += delta;
+      state.player.vx = 0;
+      if (state.leftHeld) state.player.vx = -5.2;
+      if (state.rightHeld) state.player.vx = 5.2;
+
+      state.player.x += state.player.vx;
+      state.player.vy += 0.38;
+      state.player.y += state.player.vy;
+
+      if (state.player.x < -state.player.w) state.player.x = canvas.width;
+      if (state.player.x > canvas.width) state.player.x = -state.player.w;
+
+      if (state.player.vy > 0) {
+        for (const p of state.platforms) {
+          const landing = state.player.x + state.player.w > p.x && state.player.x < p.x + p.w && state.player.y + state.player.h > p.y && state.player.y + state.player.h < p.y + p.h + 16;
+          if (landing) {
+            state.player.y = p.y - state.player.h;
+            state.player.vy = -12.6;
+            break;
+          }
+        }
+      }
+
+      const targetY = 260;
+      if (state.player.y < targetY) {
+        const shift = targetY - state.player.y;
+        state.player.y = targetY;
+        state.cameraY += shift;
+        state.score += shift * 0.08;
+        for (const p of state.platforms) p.y += shift;
+      }
+
+      while (state.platforms.length < 12) {
+        const topMost = Math.min(...state.platforms.map(p => p.y));
+        state.platforms.push(makePlatform(topMost - (64 + Math.random() * 36)));
+      }
+      state.platforms = state.platforms.filter(p => p.y < canvas.height + 60);
+
+      if (state.player.y > canvas.height + 80) endGame();
+
+      if (state.score > state.best) {
+        state.best = Math.floor(state.score);
+        localStorage.setItem('neon-jump-best', String(state.best));
+      }
+
+      updateHud();
+    }
+
+    function drawBackground() {
+      const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      gradient.addColorStop(0, '#111a3b');
+      gradient.addColorStop(1, '#040815');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.strokeStyle = 'rgba(105,245,255,0.08)';
+      ctx.lineWidth = 1;
+      for (let i = 0; i < 16; i++) {
+        const y = i * 46 + (state.cameraY * 0.05 % 46);
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(canvas.width, y);
+        ctx.stroke();
+      }
+    }
+
+    function drawPlatforms() {
+      for (const p of state.platforms) {
+        ctx.save();
+        const grad = ctx.createLinearGradient(p.x, p.y, p.x + p.w, p.y);
+        grad.addColorStop(0, p.glow ? '#c4ff65' : '#ff56d8');
+        grad.addColorStop(1, '#69f5ff');
+        ctx.fillStyle = grad;
+        ctx.shadowBlur = 18;
+        ctx.shadowColor = p.glow ? '#c4ff65' : '#69f5ff';
+        roundRect(ctx, p.x, p.y, p.w, p.h, 8);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function drawPlayer() {
+      const { x, y, w, h } = state.player;
+      ctx.save();
+      const grad = ctx.createLinearGradient(x, y, x + w, y + h);
+      grad.addColorStop(0, '#c4ff65');
+      grad.addColorStop(1, '#69f5ff');
+      ctx.fillStyle = grad;
+      ctx.shadowBlur = 22;
+      ctx.shadowColor = '#69f5ff';
+      roundRect(ctx, x, y, w, h, 14);
+      ctx.fill();
+      ctx.fillStyle = '#ff56d8';
+      ctx.fillRect(x + 10, y + 10, 8, 8);
+      ctx.fillRect(x + 26, y + 10, 8, 8);
+      ctx.restore();
+    }
+
+    function roundRect(context, x, y, width, height, radius) {
+      context.beginPath();
+      context.moveTo(x + radius, y);
+      context.lineTo(x + width - radius, y);
+      context.quadraticCurveTo(x + width, y, x + width, y + radius);
+      context.lineTo(x + width, y + height - radius);
+      context.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+      context.lineTo(x + radius, y + height);
+      context.quadraticCurveTo(x, y + height, x, y + height - radius);
+      context.lineTo(x, y + radius);
+      context.quadraticCurveTo(x, y, x + radius, y);
+      context.closePath();
+    }
+
+    function drawOverlay() {
+      if (state.running && !state.gameOver) return;
+      ctx.save();
+      ctx.fillStyle = 'rgba(4, 8, 20, 0.52)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#69f5ff';
+      ctx.shadowBlur = 20;
+      ctx.shadowColor = '#69f5ff';
+      ctx.font = '900 46px Inter, Arial';
+      ctx.fillText(state.gameOver ? 'RUN ENDED' : 'NEON JUMP', canvas.width / 2, canvas.height / 2 - 22);
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#e3f2ff';
+      ctx.font = '500 20px Inter, Arial';
+      ctx.fillText(state.gameOver ? 'Press Space or Start to retry' : 'Press Space or Start to begin', canvas.width / 2, canvas.height / 2 + 24);
+      ctx.restore();
+    }
+
+    function render() {
+      drawBackground();
+      drawPlatforms();
+      drawPlayer();
+      drawOverlay();
+    }
+
+    function loop(timestamp) {
+      if (!state.lastTime) state.lastTime = timestamp;
+      const delta = Math.min(32, timestamp - state.lastTime);
+      state.lastTime = timestamp;
+      update(delta);
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    function setMove(dir, pressed) {
+      if (dir === 'left') state.leftHeld = pressed;
+      if (dir === 'right') state.rightHeld = pressed;
+    }
+
+    document.addEventListener('keydown', event => {
+      const key = event.key.toLowerCase();
+      if (['arrowleft', 'arrowright', 'a', 'd', ' '].includes(key)) event.preventDefault();
+      if (key === 'arrowleft' || key === 'a') setMove('left', true);
+      else if (key === 'arrowright' || key === 'd') setMove('right', true);
+      else if (key === ' ') {
+        if (!state.running || state.gameOver) resetGame();
+      }
+    }, { passive: false });
+
+    document.addEventListener('keyup', event => {
+      const key = event.key.toLowerCase();
+      if (key === 'arrowleft' || key === 'a') setMove('left', false);
+      else if (key === 'arrowright' || key === 'd') setMove('right', false);
+    });
+
+    startBtn.addEventListener('click', resetGame);
+    document.querySelectorAll('.mobile-btn').forEach(btn => {
+      if (btn.dataset.move === 'start') {
+        btn.addEventListener('click', () => { if (!state.running || state.gameOver) resetGame(); });
+      } else {
+        btn.addEventListener('pointerdown', () => setMove(btn.dataset.move, true));
+        btn.addEventListener('pointerup', () => setMove(btn.dataset.move, false));
+        btn.addEventListener('pointerleave', () => setMove(btn.dataset.move, false));
+      }
+    });
+
+    updateHud();
+    render();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
